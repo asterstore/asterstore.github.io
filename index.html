@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Aster Store | Неоновая консоль</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000000;
+            font-family: 'Segoe UI', 'Courier New', 'Fira Code', monospace;
+            min-height: 100vh;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        /* ----- МИГАНИЕ КУРСОРА (БЕЛЫЙ НЕОН) ----- */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* ----- ЭКРАН ЗАГРУЗКИ — ЧЁРНАЯ ТЕМА, БЕЛЫЙ НЕОН ----- */
+        .console-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .console-container {
+            max-width: 800px;
+            width: 90%;
+            background: #010101;
+            border-radius: 24px;
+            padding: 2rem 2rem;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.15), inset 0 0 10px rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .console-header {
+            font-family: 'Courier New', monospace;
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            margin-bottom: 1.5rem;
+            color: #f0f0f0;
+            text-shadow: 0 0 4px #ffffff, 0 0 2px #ffffff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+            padding-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .console-output {
+            font-family: 'Courier New', 'Fira Code', monospace;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #e0e0e0;
+            background: #000000;
+            padding: 1rem;
+            border-radius: 16px;
+            min-height: 280px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            text-shadow: 0 0 1px #cccccc;
+        }
+
+        .console-line {
+            border-left: 2px solid #ffffff;
+            padding-left: 12px;
+            margin-bottom: 4px;
+            word-break: break-word;
+            white-space: pre-wrap;
+            font-weight: 500;
+        }
+
+        .cursor-blink {
+            display: inline-block;
+            width: 10px;
+            background-color: #ffffff;
+            margin-left: 5px;
+            animation: blink 1.1s step-end infinite;
+            box-shadow: 0 0 4px #ffffff;
+        }
+
+        .progress-neon {
+            margin-top: 20px;
+            background: #121212;
+            border-radius: 40px;
+            height: 6px;
+            overflow: hidden;
+            box-shadow: inset 0 0 3px #ffffff;
+        }
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #dddddd, #ffffff);
+            box-shadow: 0 0 6px #ffffff;
+            border-radius: 40px;
+            transition: width 0.2s linear;
+        }
+
+        /* ----- ОСНОВНОЙ КОНТЕНТ (СКРЫТ ДО ЗАГРУЗКИ) ----- */
+        .main-content {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.8s ease;
+            background: #000000;
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        .main-content.show {
+            display: block;
+            opacity: 1;
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 1.5rem 2rem 3rem 2rem;
+        }
+
+        /* правый верхний угол */
+        .top-right {
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-end;
+            margin-bottom: 3rem;
+            position: relative;
+        }
+
+        .brand-group {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .aster-neon {
+            font-size: 2.4rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #ffffff;
+            text-shadow: 0 0 6px #ffffff, 0 0 12px rgba(255,255,240,0.8), 0 0 18px rgba(255,255,200,0.4);
+            font-family: 'Segoe UI', 'Courier New', monospace;
+        }
+
+        .memo-neon {
+            font-size: 1.3rem;
+            font-weight: 500;
+            color: #f0f0f0;
+            text-shadow: 0 0 4px #fff, 0 0 8px #aaaaff80;
+            letter-spacing: 1px;
+        }
+
+        /* сетка категорий */
+        .categories-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2.5rem;
+            margin-top: 2rem;
+        }
+
+        /* карточки */
+        .category-card {
+            background: rgba(8, 8, 12, 0.75);
+            backdrop-filter: blur(1px);
+            border-radius: 2rem;
+            padding: 2rem 1.8rem 2.5rem 1.8rem;
+            text-align: center;
+            border: 1px solid rgba(255,255,210,0.15);
+            transition: all 0.2s ease;
+            box-shadow: 0 10px 25px -12px rgba(0,0,0,0.8);
+        }
+
+        .category-card:hover {
+            border-color: rgba(255,255,200,0.4);
+            box-shadow: 0 0 18px rgba(255,255,210,0.2);
+        }
+
+        .category-title {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 1.8rem;
+            color: #fff3e0;
+            text-shadow: 0 0 4px #fff, 0 0 10px #ffffff70;
+            letter-spacing: 1px;
+        }
+
+        .info-neon {
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 2rem 0;
+            color: #ffffff;
+            text-shadow: 0 0 5px #ffffff, 0 0 11px #ffffff, 0 0 18px #ffffff80;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* кнопка для менеджера: овальная круглая */
+        .btn-manager {
+            display: inline-block;
+            background: transparent;
+            border: 2px solid #ffffff;
+            border-radius: 60px;
+            padding: 0.9rem 2.4rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+            font-family: inherit;
+            color: #ffffff;
+            text-decoration: none;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: 0.2s ease-in-out;
+            box-shadow: 0 0 8px #ffffff, 0 0 12px rgba(255,255,255,0.4);
+            backdrop-filter: blur(1px);
+        }
+
+        .btn-manager:hover {
+            background: rgba(255,255,255,0.1);
+            box-shadow: 0 0 14px #ffffff, 0 0 22px rgba(255,255,255,0.6);
+            transform: scale(1.02);
+            border-color: #fff;
+        }
+
+        /* кнопка для рекламщиков: узкая овальная, текст "Открыть памятку" */
+        .btn-advert {
+            display: inline-block;
+            background: transparent;
+            border: 2px solid #ffffff;
+            border-radius: 45px;
+            padding: 0.8rem 2rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+            font-family: inherit;
+            color: #ffffff;
+            text-decoration: none;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: 0.2s ease-in-out;
+            box-shadow: 0 0 8px #ffffff, 0 0 12px rgba(255,255,255,0.4);
+            width: auto;
+            min-width: 210px;
+        }
+
+        .btn-advert:hover {
+            background: rgba(255,255,255,0.1);
+            box-shadow: 0 0 16px #ffffff, 0 0 24px rgba(255,255,200,0.6);
+            transform: scale(1.02);
+        }
+
+        /* адаптивность */
+        @media (max-width: 850px) {
+            .categories-grid {
+                grid-template-columns: 1fr;
+                gap: 2rem;
+            }
+            .container {
+                padding: 1.2rem 1.5rem 2.5rem 1.5rem;
+            }
+            .aster-neon {
+                font-size: 1.9rem;
+            }
+            .info-neon {
+                font-size: 1.9rem;
+            }
+            .category-title {
+                font-size: 1.8rem;
+            }
+            .btn-manager, .btn-advert {
+                font-size: 1rem;
+                padding: 0.7rem 1.8rem;
+            }
+            .btn-advert {
+                padding: 0.7rem 1.8rem;
+                min-width: 180px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .aster-neon {
+                font-size: 1.6rem;
+            }
+            .memo-neon {
+                font-size: 1rem;
+            }
+            .info-neon {
+                font-size: 1.7rem;
+            }
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 3rem;
+            font-size: 0.7rem;
+            color: #222;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ЧЁРНАЯ НЕОНОВАЯ КОНСОЛЬ ЗАГРУЗКИ (без зелёного, только белый/серый неон) -->
+<div id="loadingConsole" class="console-overlay">
+    <div class="console-container">
+        <div class="console-header">
+            <span>[ ASTER BOOT ]</span>
+            <span>v.2.7</span>
+        </div>
+        <div class="console-output" id="consoleOutput">
+            <div class="console-line">> Запуск неоновой консоли...</div>
+        </div>
+        <div class="progress-neon">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ОСНОВНАЯ СТРАНИЦА -->
+<main id="mainPage" class="main-content">
+    <div class="container">
+        <!-- правый верхний угол: Aster Store неоном + Памятка -->
+        <div class="top-right">
+            <div class="brand-group">
+                <div class="aster-neon">Aster Store</div>
+                <div class="memo-neon">Памятка</div>
+            </div>
+        </div>
+
+        <!-- ДВЕ КАТЕГОРИИ: МЕНЕДЖЕРЫ / РЕКЛАМЩИКИ -->
+        <div class="categories-grid">
+            <!-- МЕНЕДЖЕРЫ -->
+            <div class="category-card">
+                <div class="category-title">Менеджеры</div>
+                <div class="info-neon">Информация</div>
+                <a href="https://docs.google.com/document/d/15OU1yWXsdvJipQcmrw2PnfDaTGXX_-vJgYfqiqgXyR0/edit?tab=t.0" 
+                   class="btn-manager" 
+                   target="_blank" 
+                   rel="noopener noreferrer">
+                    Открыть памятку
+                </a>
+            </div>
+
+            <!-- РЕКЛАМЩИКИ (кнопка тоже "Открыть памятку") -->
+            <div class="category-card">
+                <div class="category-title">Рекламщики</div>
+                <div class="info-neon">Информация</div>
+                <a href="https://docs.google.com/document/d/13dMxUdIagx9YXfLtolqIqMEdNYReDv21HXc-w7F-BJQ/edit?tab=t.0" 
+                   class="btn-advert" 
+                   target="_blank" 
+                   rel="noopener noreferrer">
+                    Открыть памятку
+                </a>
+            </div>
+        </div>
+        <footer></footer>
+    </div>
+</main>
+
+<script>
+    (function() {
+        // Чёрная неоновая консоль загрузки (только белое свечение)
+        const consoleOutputDiv = document.getElementById('consoleOutput');
+        const progressFill = document.getElementById('progressFill');
+        const loadingOverlay = document.getElementById('loadingConsole');
+        const mainContent = document.getElementById('mainPage');
+
+        const bootLines = [
+            "> Инициализация неонового ядра...",
+            "> Проверка целостности интерфейса",
+            "> Загрузка модуля визуализации [OK]",
+            "> Активация белой неоновой подсветки",
+            "> Подключение хранилища данных",
+            "> Загрузка стилей безопасности",
+            "> Сканирование конфигурации терминала",
+            "> Запуск графической оболочки Aster",
+            "> Система готова к работе.",
+            "> Добро пожаловать в Aster Store."
+        ];
+
+        let currentLineIndex = 0;
+        let intervalId = null;
+
+        consoleOutputDiv.innerHTML = '';
+
+        function addConsoleLine(text) {
+            const lineDiv = document.createElement('div');
+            lineDiv.className = 'console-line';
+            lineDiv.textContent = text;
+            consoleOutputDiv.appendChild(lineDiv);
+            consoleOutputDiv.scrollTop = consoleOutputDiv.scrollHeight;
+        }
+
+        function updateProgress(percent) {
+            if (progressFill) {
+                progressFill.style.width = percent + '%';
+            }
+        }
+
+        let currentProgress = 0;
+        function animateProgress(targetPercent, durationMs) {
+            const steps = 20;
+            const increment = (targetPercent - currentProgress) / steps;
+            let step = 0;
+            const stepTime = durationMs / steps;
+            const progressInterval = setInterval(() => {
+                step++;
+                if (step >= steps) {
+                    currentProgress = targetPercent;
+                    updateProgress(currentProgress);
+                    clearInterval(progressInterval);
+                } else {
+                    currentProgress += increment;
+                    if (currentProgress > targetPercent) currentProgress = targetPercent;
+                    updateProgress(Math.min(100, Math.max(0, currentProgress)));
+                }
+            }, stepTime);
+        }
+
+        function startBootSequence() {
+            currentProgress = 0;
+            updateProgress(0);
+
+            intervalId = setInterval(() => {
+                if (currentLineIndex < bootLines.length) {
+                    addConsoleLine(bootLines[currentLineIndex]);
+                    let percentStep = (currentLineIndex + 1) / bootLines.length * 95;
+                    animateProgress(percentStep, 80);
+                    currentLineIndex++;
+                } else {
+                    clearInterval(intervalId);
+                    intervalId = null;
+                    animateProgress(100, 250);
+                    
+                    // мигающий курсор (белый)
+                    const cursorSpan = document.createElement('span');
+                    cursorSpan.className = 'cursor-blink';
+                    cursorSpan.style.display = 'inline-block';
+                    cursorSpan.style.width = '10px';
+                    cursorSpan.style.height = '1.2rem';
+                    cursorSpan.style.backgroundColor = '#ffffff';
+                    cursorSpan.style.marginLeft = '8px';
+                    cursorSpan.style.verticalAlign = 'middle';
+                    const lastLine = document.createElement('div');
+                    lastLine.className = 'console-line';
+                    lastLine.innerHTML = '> Готово к запуску. <span style="display:inline-block; width:6px;"></span>';
+                    lastLine.appendChild(cursorSpan);
+                    consoleOutputDiv.appendChild(lastLine);
+                    
+                    setTimeout(() => {
+                        if (loadingOverlay) {
+                            loadingOverlay.style.opacity = '0';
+                            setTimeout(() => {
+                                loadingOverlay.style.visibility = 'hidden';
+                                loadingOverlay.style.display = 'none';
+                                mainContent.classList.add('show');
+                                mainContent.style.display = 'block';
+                                mainContent.style.opacity = '1';
+                            }, 450);
+                        } else {
+                            mainContent.classList.add('show');
+                            mainContent.style.display = 'block';
+                        }
+                    }, 500);
+                }
+            }, 180);
+        }
+
+        mainContent.style.display = 'none';
+        mainContent.classList.remove('show');
+
+        setTimeout(() => {
+            startBootSequence();
+        }, 100);
+
+        // резервное принудительное закрытие
+        setTimeout(() => {
+            if (loadingOverlay && loadingOverlay.style.display !== 'none' && loadingOverlay.style.visibility !== 'hidden') {
+                if (intervalId) clearInterval(intervalId);
+                loadingOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    loadingOverlay.style.display = 'none';
+                    mainContent.classList.add('show');
+                    mainContent.style.display = 'block';
+                }, 400);
+            }
+        }, 5500);
+    })();
+</script>
+</body>
+</html>
